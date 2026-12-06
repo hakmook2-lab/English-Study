@@ -1806,7 +1806,7 @@ const TRACKS = {
    STATE
    ========================================================= */
 const KEY = "letstalk_english_v1";
-const APP_VERSION = "1.8.1";
+const APP_VERSION = "1.9.0";
 const $ = s => document.querySelector(s);
 const main = $("#main");
 function todayStr(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
@@ -1832,7 +1832,10 @@ function wordsOf(c){return c.w.map((w,i)=>({id:c.id+":"+i,en:w[0],say:sayOf(w[0]
 function examDays(c){return dayDiff(todayStr(),c.exam);}
 function examTag(c){const n=examDays(c);return n<0?`<span class="tag" style="background:var(--line);color:var(--sub)">지난 시험</span>`:`<span class="tag" style="background:var(--mark);color:#16213a">${n===0?"D-DAY":"D-"+n}</span>`;}
 /* 여러 회차를 묶은 가상 단어장 (예: 중간고사 범위) — 진도는 원래 회차 단어 ID 그대로 공유 */
-const GROUPS={mid:{ko:"중간고사 범위 (1~5차)",icon:"📚",track:"sy",ids:["sy1","sy2","sy3","sy4","sy5"]}};
+const GROUPS={
+  fin:{ko:"기말고사 범위 (6~9차)",short:"기말고사 범위",range:"6~9차",icon:"🎯",track:"sy",ids:["sy6","sy7","sy8","sy9"]},
+  mid:{ko:"중간고사 범위 (1~5차)",short:"중간고사 범위",range:"1~5차",icon:"📚",track:"sy",ids:["sy1","sy2","sy3","sy4","sy5"]}
+};
 function poolOf(id){
   if(id==="review")return unknownWords();
   if(id==="all")return allWords();
@@ -1987,7 +1990,7 @@ function vPick(){
 function vHomeExam(){
   const cs=fCats(), aw=allWords(), known=aw.filter(w=>S.known[w.id]===1).length, unk=unknownWords().length;
   const up=cs.filter(c=>examDays(c)>=0), past=cs.filter(c=>examDays(c)<0);
-  return `${homeBanner()}${groupPanel("mid")}${examCard()}
+  return `${homeBanner()}${groupPanel("fin")}${groupPanel("mid")}${examCard()}
   <h2>시험 일정</h2>
   <div class="list">${up.map(catItem).join("")||`<div class="panel muted">남은 시험이 없어요. 수고했어요! 🎉</div>`}</div>
   <div class="stat" style="margin-top:4px">
@@ -2060,14 +2063,15 @@ function vWords(){
     ["📘 회계부서 실무 용어",cs.filter(c=>c.group==="acct")]
   ].filter(g=>g[1].length);
   /* 손서윤 요청 트랙: '전체' 대신 중간고사 범위(1~5차)로 퀴즈·자동재생·철자 */
-  const scope=GROUPS.mid&&inTrack(GROUPS.mid)&&S.track==="sy"?"mid":"all";
-  const scopeName=scope==="mid"?"중간고사 범위":"전체";
+  const isSy=S.track==="sy", scope=isSy?(GROUPS[S.scope]?S.scope:"fin"):"all";
+  const scopeName=isSy?GROUPS[scope].short:"전체";
+  const scopeSeg=isSy?`<div class="seg" style="margin:0 0 10px">${["fin","mid"].map(k=>`<button class="${scope===k?"on":""}" data-act="scopeSet" data-v="${k}">${GROUPS[k].icon} ${GROUPS[k].short} (${GROUPS[k].range})</button>`).join("")}</div>`:"";
   const total=poolOf(scope).length, qn=(S.quizN==null?50:S.quizN)||total, qShow=Math.min(qn,total);
-  return `<h2>단어 카드</h2>
+  return `<h2>단어 카드</h2>${scopeSeg}
   <div class="list">
     <button class="item" data-act="go" data-view="card" data-id="review"><span class="ic">📌</span><span class="tx">모르는 단어 복습<small>'몰라요'로 표시한 단어 ${unk}개</small></span><span class="go">›</span></button>
-    <button class="item" data-act="go" data-view="quiz" data-id="${scope}"><span class="ic">🏆</span><span class="tx">${scopeName} 퀴즈<small>${scope==="mid"?"1~5차 ":"트랙 전체 "}${total}단어에서 ${qShow}문제 · 첫 화면에서 문제 수 변경</small></span><span class="go">›</span></button>
-    <button class="item" data-act="go" data-view="spell" data-id="${scope}"><span class="ic">✍️</span><span class="tx">${scopeName} 철자 쓰기<small>${scope==="mid"?"1~5차 ":""}뜻 보고 영어 철자 쓰기 · ${qShow}문제</small></span><span class="go">›</span></button>
+    <button class="item" data-act="go" data-view="quiz" data-id="${scope}"><span class="ic">🏆</span><span class="tx">${scopeName} 퀴즈<small>${isSy?GROUPS[scope].range+" ":"트랙 전체 "}${total}단어에서 ${qShow}문제 · 첫 화면에서 문제 수 변경</small></span><span class="go">›</span></button>
+    <button class="item" data-act="go" data-view="spell" data-id="${scope}"><span class="ic">✍️</span><span class="tx">${scopeName} 철자 쓰기<small>${isSy?GROUPS[scope].range+" ":""}뜻 보고 영어 철자 쓰기 · ${qShow}문제</small></span><span class="go">›</span></button>
     <button class="item" data-act="go" data-view="card" data-id="${scope}" data-auto="1"><span class="ic">🎧</span><span class="tx">${scopeName} 자동재생<small>손 안 대고 듣기 · ${total}단어</small></span><span class="go">›</span></button>
   </div>
   ${groups.map(([t,list])=>`<div class="grp"><h2>${t}</h2><span class="muted">${list.length}개 주제</span></div><div class="list">${list.map(catItem).join("")}</div>`).join("")}`;
@@ -2120,9 +2124,10 @@ function hintOf(ans,shown){
     return esc(ch);
   }).join(" ");
 }
+function spStart(){return (S.spHint||"none")==="first"?1:0;}
 function buildSpell(id,n){
   const pool=poolOf(id);
-  return shuffle(pool).slice(0,n||effN(pool.length)).map(w=>({w,ans:spellAnswers(w.en),input:"",res:null,shown:1}));
+  return shuffle(pool).slice(0,n||effN(pool.length)).map(w=>({w,ans:spellAnswers(w.en),input:"",res:null,shown:spStart()}));
 }
 function vSpell(){
   if(!view.sq){view.sq=buildSpell(view.id,view.n);view.i=0;view.score=0;view.end=false;}
@@ -2136,22 +2141,24 @@ function vSpell(){
       ${wrong.length?`<div style="text-align:left;margin:10px 0">${wrong.map(q=>`<div style="padding:7px 0;border-top:1px solid var(--line)"><span class="en"><b>${esc(q.ans[0])}</b></span> — ${esc(q.w.ko)}<br><span class="muted">내 답: ${q.input?esc(q.input):"(모름)"}</span></div>`).join("")}</div>`:""}
       <div class="row wrap">${wrong.length?`<button class="btn pri" data-act="spRetry">틀린 것만 다시 (${wrong.length})</button>`:""}<button class="btn" data-act="spRestart">새로 섞어서 다시</button><button class="btn" data-act="go" data-view="words">목록</button></div></div>`;
   }
-  const q=view.sq[view.i], A=q.ans[0], letters=A.replace(/[^A-Za-z]/g,"").length;
+  const q=view.sq[view.i], A=q.ans[0], letters=A.replace(/[^A-Za-z]/g,"").length, noHint=(S.spHint||"none")==="none";
+  const hintSeg=`<div class="seg" style="margin-top:10px">${[["none","🙈 힌트 없음"],["first","🔤 첫 글자·글자 수"]].map(([k,l])=>`<button class="${(S.spHint||"none")===k?"on":""}" data-act="spMode" data-v="${k}">${l}</button>`).join("")}</div>`;
   const res=q.res?`<div class="res ${q.res}">${q.res==="ok"?`✅ 정답!${q.shown>1?` <span class="muted">(힌트 ${q.shown-1}개 사용)</span>`:""}<div class="ans">${esc(A)}</div>`:`❌ 정답<div class="ans">${esc(A)}</div><div class="muted">내 답: ${q.input?esc(q.input):"(모름)"}</div>`}
       ${q.w.en!==A?`<div class="muted" style="margin-top:4px">표제어: ${esc(q.w.en)}</div>`:""}</div>`:"";
   return topbar(title,(view.i+1)+" / "+view.sq.length,back)+`
   <div class="prog"><i style="width:${view.i/view.sq.length*100}%"></i></div>
+  ${hintSeg}
   <div class="panel center" style="margin-top:14px">
     <div class="muted">뜻을 보고 영어 철자를 쓰세요</div>
     <div style="font-size:21px;font-weight:700;margin-top:6px;line-height:1.4">${esc(q.w.ko)}</div>
-    <div class="hintw">${hintOf(A,q.res?99:q.shown)}</div>
-    <div class="muted">${letters}글자${/\s/.test(A)?" · 여러 단어":""}</div>
+    ${(noHint&&!q.res&&q.shown===0)?`<div class="hintw" style="letter-spacing:0">?</div><div class="muted">힌트 없음</div>`
+      :`<div class="hintw">${hintOf(A,q.res?99:q.shown)}</div><div class="muted">${letters}글자${/\s/.test(A)?" · 여러 단어":""}</div>`}
   </div>
   <input id="sp" class="spin ${q.res||""}" type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="${q.res?"next":"done"}" placeholder="영어로 입력" value="${esc(q.input)}" ${q.res?"disabled":""}>
   ${res}
   ${q.res
     ?`<div class="row"><button class="btn" data-act="say" data-text="${esc(q.w.say)}">🔊 발음</button><button class="btn pri" data-act="spNext">${view.i===view.sq.length-1?"결과 보기":"다음 ›"}</button></div>`
-    :`<div class="row"><button class="btn" data-act="spHint" ${q.shown>=letters-1?"disabled":""}>💡 한 글자 더</button><button class="btn" data-act="say" data-text="${esc(q.w.say)}">🔊 발음 힌트</button><button class="btn pri" data-act="spCheck">확인</button></div>
+    :`<div class="row">${noHint?"":`<button class="btn" data-act="spHint" ${q.shown>=letters-1?"disabled":""}>💡 한 글자 더</button><button class="btn" data-act="say" data-text="${esc(q.w.say)}">🔊 발음 힌트</button>`}<button class="btn pri" data-act="spCheck">확인</button></div>
       <div class="row"><button class="btn sm" data-act="spGiveup">모르겠어요</button><button class="btn sm" data-act="spEnd">그만하고 결과 보기</button></div>`}
   <p class="muted center" style="margin-top:12px">대소문자·띄어쓰기·하이픈은 구분하지 않고, 영국/미국식 철자(candour/candor 등)는 둘 다 정답이에요.</p>`;
 }
@@ -2437,10 +2444,12 @@ main.addEventListener("click",e=>{
     /* spelling */
     case "spCheck": spCheck(); break;
     case "spHint": {const q=spCurrent();q.shown++;render();break;}
+    case "spMode": {if((S.spHint||"none")!==d.v){S.spHint=d.v;save();spCurrent();const st=spStart();view.sq.forEach(q=>{if(!q.res)q.shown=st;});render();toast(d.v==="none"?"힌트 없이 풀기":"첫 글자·글자 수 보여 주기");}break;}
+    case "scopeSet": S.scope=d.v;save();render();break;
     case "spGiveup": {const q=spCurrent();q.res="ng";S.known[q.w.id]=0;save();render();speak(q.w.say);break;}
     case "spNext": view.i++;render();window.scrollTo(0,0);break;
     case "spEnd": spCurrent();view.end=true;render();break;
-    case "spRetry": view.sq=view.sq.filter(q=>q.res&&q.res!=="ok").map(q=>({w:q.w,ans:q.ans,input:"",res:null,shown:1}));view.sq=shuffle(view.sq);view.i=0;view.score=0;view.end=false;render();break;
+    case "spRetry": view.sq=view.sq.filter(q=>q.res&&q.res!=="ok").map(q=>({w:q.w,ans:q.ans,input:"",res:null,shown:spStart()}));view.sq=shuffle(view.sq);view.i=0;view.score=0;view.end=false;render();break;
     case "spRestart": view.sq=null;render();break;
     /* sets */
     case "setReveal": if(!view.rev){view.rev=true;render();speak(setOf(view.id).items[view.i][1]);} break;
